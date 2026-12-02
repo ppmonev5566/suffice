@@ -1,0 +1,49 @@
+* EE315 - BC547 common-emitter amplifier (voltage-divider bias, unbypassed RE)
+* Works in LTspice (File > Open, pick this .cir) and ngspice (ngspice -b ee315.cir)
+*
+* --- Pick a configuration by editing the .param lines ---------------------
+* As designed (nominal):     VCCv=9     R1v=5.6k  R2v=1k    RCv=2.2k  RLv=10k
+* Measured parts (day 1):    VCCv=9.196 R1v=5.57k R2v=0.982k RCv=2.14k RLv=9.5k
+* Day 2 (swapped R1):        same as day 1 but R1v=2.05k
+.param VCCv=9 R1v=5.6k R2v=1k REv=330 RCv=2.2k RLv=10k VINpk=9.7m
+*
+* 0 V sources are ammeters: I(VIC)=collector-pin current, I(VIB)=base, I(VIE)=emitter
+VCC  vcc 0   DC {VCCv}
+VIN  in  0   DC 0 AC 1 SIN(0 {VINpk} 1k)
+C1   in  b   10u
+R1   vcc b   {R1v}
+R2   b   0   {R2v}
+VIB  b   bq  0
+VIC  cr  cq  0
+RC   vcc cr  {RCv}
+VIE  eq  er  0
+RE   er  0   {REv}
+C2   cr  out 10u
+RL   out 0   {RLv}
+*
+* --- Transistor orientation: keep ONE of these two lines -------------------
+Q1   cq bq eq BC547B
+* Q1 eq bq cq BC547B   ; <- REVERSED (collector and emitter pins swapped)
+*
+* NXP BC547B Gummel-Poon model (same as LTspice standard.bjt)
+.model BC547B NPN(IS=2.39E-14 NF=1.008 ISE=3.545E-15 NE=1.541 BF=294.3 IKF=0.1357
++ VAF=63.2 NR=1.004 ISC=6.272E-14 NC=1.243 BR=7.946 IKR=0.1144 VAR=25.9 RB=1
++ IRB=1.00E-06 RBM=1 RE=0.4683 RC=0.85 XTB=0 EG=1.11 XTI=3 CJE=1.358E-11
++ VJE=0.65 MJE=0.3279 TF=4.391E-10 XTF=120 VTF=2.643 ITF=0.7495 PTF=0
++ CJC=3.728E-12 VJC=0.3997 MJC=0.2955 XCJC=0.6193 TR=1.00E-32 CJS=0 VJS=0.75
++ MJS=0.333 FC=0.9579)
+*
+* 10 cycles of 1 kHz; the sim starts from the DC operating point.
+.tran 5u 10m 0 5u
+* Q-point (averaged over the last 5 cycles) and peak-to-peak in/out
+.meas tran VB   avg v(bq) from=5m to=10m
+.meas tran VE   avg v(eq) from=5m to=10m
+.meas tran VC   avg v(cq) from=5m to=10m
+.meas tran IC   avg i(vic) from=5m to=10m
+.meas tran IB   avg i(vib) from=5m to=10m
+.meas tran IE   avg i(vie) from=5m to=10m
+.meas tran VINPP  pp v(in)  from=5m to=10m
+.meas tran VOUTPP pp v(out) from=5m to=10m
+* Gain = VOUTPP / VINPP (output is inverted). For a Bode plot instead,
+* comment out .tran and use:  .ac dec 50 1 10meg
+.end

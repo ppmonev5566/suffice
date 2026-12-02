@@ -1,0 +1,49 @@
+<svg xmlns='http://www.w3.org/2000/svg' width='760' height='440' viewBox='0 0 760 440' font-family='Helvetica, Arial, sans-serif'>
+<rect width='760' height='440' fill='#ffffff'/>
+<text x='70' y='26' font-size='17' font-weight='600' fill='#191919'>DC and AC load lines with simulated and measured Q-points</text>
+<text x='70' y='46' font-size='12.5' fill='#666666'>Measured parts, V_CC = 9.196 V. R_DC = R_C + R_E = 2470 ohm, R_AC = R_C||R_L + R_E = 2077 ohm</text>
+<line x1='70.0' y1='92' x2='70.0' y2='384' stroke='#e6e6e6'/>
+<text x='70.0' y='402' font-size='11.5' fill='#666666' text-anchor='middle'>0</text>
+<line x1='202.0' y1='92' x2='202.0' y2='384' stroke='#e6e6e6'/>
+<text x='202.0' y='402' font-size='11.5' fill='#666666' text-anchor='middle'>2</text>
+<line x1='334.0' y1='92' x2='334.0' y2='384' stroke='#e6e6e6'/>
+<text x='334.0' y='402' font-size='11.5' fill='#666666' text-anchor='middle'>4</text>
+<line x1='466.0' y1='92' x2='466.0' y2='384' stroke='#e6e6e6'/>
+<text x='466.0' y='402' font-size='11.5' fill='#666666' text-anchor='middle'>6</text>
+<line x1='598.0' y1='92' x2='598.0' y2='384' stroke='#e6e6e6'/>
+<text x='598.0' y='402' font-size='11.5' fill='#666666' text-anchor='middle'>8</text>
+<line x1='730.0' y1='92' x2='730.0' y2='384' stroke='#e6e6e6'/>
+<text x='730.0' y='402' font-size='11.5' fill='#666666' text-anchor='middle'>10</text>
+<line x1='70' y1='384.0' x2='730' y2='384.0' stroke='#e6e6e6'/>
+<text x='62' y='388.0' font-size='11.5' fill='#666666' text-anchor='end'>0</text>
+<line x1='70' y1='335.3' x2='730' y2='335.3' stroke='#e6e6e6'/>
+<text x='62' y='339.3' font-size='11.5' fill='#666666' text-anchor='end'>1</text>
+<line x1='70' y1='286.7' x2='730' y2='286.7' stroke='#e6e6e6'/>
+<text x='62' y='290.7' font-size='11.5' fill='#666666' text-anchor='end'>2</text>
+<line x1='70' y1='238.0' x2='730' y2='238.0' stroke='#e6e6e6'/>
+<text x='62' y='242.0' font-size='11.5' fill='#666666' text-anchor='end'>3</text>
+<line x1='70' y1='189.3' x2='730' y2='189.3' stroke='#e6e6e6'/>
+<text x='62' y='193.3' font-size='11.5' fill='#666666' text-anchor='end'>4</text>
+<line x1='70' y1='140.7' x2='730' y2='140.7' stroke='#e6e6e6'/>
+<text x='62' y='144.7' font-size='11.5' fill='#666666' text-anchor='end'>5</text>
+<line x1='70' y1='92.0' x2='730' y2='92.0' stroke='#e6e6e6'/>
+<text x='62' y='96.0' font-size='11.5' fill='#666666' text-anchor='end'>6</text>
+<line x1='70' y1='384.0' x2='730' y2='384.0' stroke='#a0a0a0'/>
+<text x='400.0' y='426' font-size='12.5' fill='#666666' text-anchor='middle'>V_CE (V)</text>
+<text transform='translate(18,238.0) rotate(-90)' font-size='12.5' fill='#666666' text-anchor='middle'>I_C (mA)</text>
+<line x1='70' y1='68' x2='88' y2='68' stroke='#257de0' stroke-width='2.5'/>
+<text x='94' y='72' font-size='12' fill='#191919'>DC load line</text>
+<line x1='200.0' y1='68' x2='218.0' y2='68' stroke='#f47230' stroke-width='2.5' stroke-dasharray='6 4'/>
+<text x='224.0' y='72' font-size='12' fill='#191919'>AC load line</text>
+<clipPath id='plot'><rect x='70' y='92' width='660' height='292'/></clipPath>
+<polyline clip-path='url(#plot)' points='70.00,202.81 676.94,384.00' fill='none' stroke='#257de0' stroke-width='2' stroke-linejoin='round' stroke-linecap='round'/>
+<polyline clip-path='url(#plot)' points='70.00,188.41 620.80,384.00' fill='none' stroke='#f47230' stroke-width='2' stroke-linejoin='round' stroke-linecap='round' stroke-dasharray='6 4'/>
+<circle cx='325.4' cy='279.1' r='6' fill='#191919' stroke='#ffffff' stroke-width='2'/>
+<text x='315.4' y='269.1' font-size='11.5' fill='#191919' text-anchor='end'>Simulated, plan (3.87 V, 2.16 mA)</text>
+<circle cx='422.9' cy='309.4' r='6' fill='#191919' stroke='#ffffff' stroke-width='2'/>
+<text x='412.9' y='329.4' font-size='11.5' fill='#191919' text-anchor='end'>Simulated, reversed (5.35 V, 1.53 mA)</text>
+<circle cx='435.6' cy='312.9' r='5' fill='#ffffff' stroke='#191919' stroke-width='2'/>
+<text x='445.6' y='302.9' font-size='11.5' fill='#191919' text-anchor='start'>Measured day 1 (5.54 V, 1.46 mA)</text>
+<circle cx='380.2' cy='279.4' r='5' fill='#ffffff' stroke='#191919' stroke-width='2'/>
+<text x='390.2' y='269.4' font-size='11.5' fill='#191919' text-anchor='start'>Measured day 2 (4.7 V, 2.15 mA)</text>
+</svg>

@@ -1,0 +1,54 @@
+# suffice
+
+A tiny, purpose-built circuit simulator ("mini SPICE") for **one** circuit: the
+EE315 BC547 common-emitter amplifier (voltage-divider bias, unbypassed R_E,
+10 kΩ load). It is not a general simulator and does not try to be.
+
+```
+VCC = 9 V
+R1 = 5.6k (VCC→B), R2 = 1k (B→GND), RC = 2.2k, RE = 330 Ω (no bypass cap)
+C1 = C2 = 10 µF coupling, RL = 10k, input 1 kHz sine
+Q1 = BC547B (NXP Gummel-Poon model)
+```
+
+## What it does
+
+- **DC operating point:** Newton-Raphson on the KCL equations with source stepping.
+- **AC small-signal:** linearises about the Q-point and sweeps |A_v| from 1 Hz to 100 kHz.
+- **Transient:** trapezoidal integration with a full nonlinear solve every 5 µs.
+
+The transistor is the Gummel-Poon model with the NXP BC547B parameters, the
+same `.model` card LTspice ships. Junction capacitances are left out; they only
+matter in the MHz range.
+
+Pure Python standard library, no dependencies:
+
+```
+python3 minispice.py
+```
+
+The script writes these files to `out/`:
+
+| File | Contents |
+|---|---|
+| `results.md` | Simulated vs measured Q-point and gain for all configurations |
+| `fig_waveform_plan.*` | v_in / v_out at 1 kHz, "according to plan" |
+| `fig_loadlines.*` | DC/AC load lines with simulated and measured Q-points |
+| `fig_gain_vs_freq.*` | \|A_v\| vs frequency, normal vs reversed transistor |
+| `tran_*.csv` | Raw transient waveforms |
+
+## Configurations simulated
+
+1. As designed (nominal parts)
+2. **According to plan**: measured parts, transistor the right way round
+3. Transistor reversed (C and E swapped), measured parts. Compare with day 1
+4. Day 2: R1 = 2.05 kΩ, normal orientation
+5. Day 2: R1 = 2.05 kΩ, reversed
+
+## Cross-check with a real SPICE
+
+`ee315.cir` is the same circuit as a netlist for LTspice (File → Open) or
+ngspice (`ngspice -b ee315.cir`). Edit the `.param` line to switch component
+values, and swap the commented `Q1` line to reverse the transistor.
+
+All numbers produced here are **simulation results**, not measurements.
