@@ -1,2 +1,7 @@
 __pycache__/
 *.pyc
+
+# LTspice / ngspice output
+*.raw
+*.log
+*.db

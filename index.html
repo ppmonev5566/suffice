@@ -1,0 +1,774 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>suffice · EE315 CE amplifier</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f6f7f9; --panel: #ffffff; --ink: #191919; --ink2: #666666; --line: #e1e4ea;
+    --grid: #ececec; --axis: #a0a0a0; --hover: #f1f4fa;
+    --s1: #257de0; --s2: #f47230; --s3: #00b894; --dot: #f2a600; --accent: #1b64be; --on-accent: #ffffff;
+    --v0: #84b9f3; --v1: #0e3d7e;
+    --good: #0aac23; --warning: #fbb315; --serious: #f18a59; --critical: #dc3c3d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #111111; --panel: #191919; --ink: #efefef; --ink2: #9c9c9c; --line: #2f2f2f;
+      --grid: #272727; --axis: #5c5c5c; --hover: #232323;
+      --s1: #338ced; --s2: #e76624; --s3: #00a888; --dot: #fbb315; --accent: #6aabf1; --on-accent: #111111;
+      --v0: #1757ac; --v1: #cce3fd;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--bg); }
+  #app { display: grid; grid-template-columns: 370px 1fr; grid-template-rows: auto 1fr; height: 100vh; }
+  header { grid-column: 1 / 3; display: flex; gap: 12px; align-items: center; padding: 8px 14px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { font-size: 15px; margin: 0 8px 0 0; }
+  header h1 span { font-weight: 400; color: var(--ink2); margin-left: 6px; }
+  input, select, button { font: inherit; padding: 5px 8px; border: 1px solid var(--line); border-radius: 5px; background: var(--panel); color: var(--ink); }
+  button { background: var(--accent); color: var(--on-accent); border-color: var(--accent); cursor: pointer; }
+  button.ghost { background: var(--panel); color: var(--ink); border-color: var(--line); }
+  #status { color: var(--ink2); }
+  #status.err { color: var(--critical); font-weight: 600; }
+  #panel { overflow: auto; padding: 10px 14px 40px; border-right: 1px solid var(--line); background: var(--panel); }
+  #main { overflow: auto; padding: 12px; display: flex; flex-direction: column; gap: 12px; transition: opacity .2s; }
+  .loading #main, .loading #panel table { opacity: .55; }
+  h2 { font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink2); margin: 20px 0 8px; display: flex; align-items: center; gap: 8px; }
+  h2:first-child { margin-top: 4px; }
+  h3 { font-size: 13px; margin: 0; }
+  .form { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
+  .form label { display: flex; flex-direction: column; gap: 3px; color: var(--ink2); font-size: 12px; }
+  .form .in { display: flex; align-items: center; gap: 5px; }
+  .form input { width: 100%; font-variant-numeric: tabular-nums; }
+  .form .unit { color: var(--ink2); min-width: 44px; white-space: nowrap; }
+  .form input.bad { border-color: var(--critical); }
+  .check { display: flex; gap: 8px; align-items: center; margin-top: 10px; cursor: pointer; }
+  .check input { width: 16px; height: 16px; margin: 0; }
+  table { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+  th, td { text-align: right; padding: 4px 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  thead th { font-weight: 600; color: var(--ink2); font-size: 12px; }
+  td.sim { font-weight: 600; }
+  td.na { color: var(--ink2); }
+  .note { color: var(--ink2); font-size: 12px; margin: 6px 0; }
+  .badge { display: inline-flex; align-items: center; gap: 5px; text-transform: none; letter-spacing: 0; font-size: 12px; color: var(--ink); font-weight: 600; border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px 1px 6px; }
+  .badge i { font-style: normal; display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 50%; color: #191919; font-size: 10px; font-weight: 700; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; position: relative; }
+  .card-h { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 6px; min-height: 22px; }
+  .legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; }
+  .legend span { display: inline-flex; align-items: center; gap: 6px; }
+  .key { display: inline-block; width: 16px; border-top: 2px solid; }
+  .key.dash { border-top-style: dashed; }
+  .vlegend { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ink2); margin-left: auto; }
+  .vlegend .bar { width: 120px; height: 8px; border-radius: 4px; background: linear-gradient(90deg, var(--v0), var(--v1)); }
+  .dotkey { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--dot); margin-left: 10px; }
+  .sch-wrap { position: relative; }
+  #sch { width: 100%; height: auto; max-height: 56vh; display: block; }
+  .transport { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+  .transport input[type=range] { flex: 1; min-width: 160px; padding: 0; accent-color: var(--accent); }
+  .mono { font-family: ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; }
+  .charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .plot { position: relative; height: 260px; }
+  .tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 2px 10px rgba(0,0,0,.14); border-radius: 6px; padding: 6px 9px; font-size: 12px; z-index: 5; white-space: nowrap; }
+  .tip .tt { color: var(--ink2); margin-bottom: 3px; }
+  .tip .row { display: flex; gap: 7px; align-items: center; }
+  .tip .row b { font-variant-numeric: tabular-nums; }
+  .tip .row span { color: var(--ink2); }
+
+  svg text { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+  .wire { fill: none; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+  .comp { fill: none; stroke: var(--ink); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  .plate { stroke: var(--ink); stroke-width: 3.5; }
+  .flow { fill: none; stroke: var(--dot); stroke-width: 5.5; stroke-linecap: round; stroke-dasharray: 0.1 18; }
+  .jn { fill: var(--ink); }
+  .lbl { font-size: 13px; fill: var(--ink); font-weight: 600; }
+  .lbl2 { font-size: 12px; fill: var(--ink2); }
+  .tag rect { fill: var(--panel); stroke: var(--line); }
+  .tag text { font-size: 12px; fill: var(--ink); font-variant-numeric: tabular-nums; }
+  .tag tspan.k { fill: var(--ink2); }
+  .hit { fill: transparent; cursor: help; }
+  g.compg.hot .comp, g.compg.hot .plate { stroke: var(--accent); }
+  .chart .gridl { stroke: var(--grid); }
+  .chart .axisl { stroke: var(--axis); }
+  .chart .tick { font-size: 11px; fill: var(--ink2); }
+  .chart .alabel { font-size: 12px; fill: var(--ink2); }
+  .chart .plabel { font-size: 11.5px; fill: var(--ink); }
+  .chart .cross { stroke: var(--ink2); stroke-width: 1; }
+  .chart .cursor { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 3 3; }
+  @media (max-width: 1350px) { .charts { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 900px) {
+    #app { grid-template-columns: 1fr; grid-template-rows: auto auto auto; height: auto; }
+    header { grid-column: 1; }
+    #panel { border-right: 0; border-bottom: 1px solid var(--line); }
+    .charts { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <h1>suffice<span>EE315 · BC547 common-emitter amplifier</span></h1>
+    <label>Preset <select id="preset"></select></label>
+    <button id="run">Simulate</button>
+    <span id="status"></span>
+  </header>
+
+  <aside id="panel">
+    <h2>Circuit</h2>
+    <div class="form" id="form">
+      <label><span class="cap">V<sub>CC</sub></span><span class="in"><input id="f-VCC" inputmode="decimal"><span class="unit">V</span></span></label>
+      <label><span class="cap">R1 (V<sub>CC</sub> → B)</span><span class="in"><input id="f-R1"><span class="unit">Ω</span></span></label>
+      <label><span class="cap">R2 (B → GND)</span><span class="in"><input id="f-R2"><span class="unit">Ω</span></span></label>
+      <label><span class="cap">R<sub>C</sub></span><span class="in"><input id="f-RC"><span class="unit">Ω</span></span></label>
+      <label><span class="cap">R<sub>E</sub> (no bypass)</span><span class="in"><input id="f-RE"><span class="unit">Ω</span></span></label>
+      <label><span class="cap">R<sub>L</sub></span><span class="in"><input id="f-RL"><span class="unit">Ω</span></span></label>
+      <label><span class="cap">v<sub>in</sub></span><span class="in"><input id="f-vin" inputmode="decimal"><span class="unit">mVp-p</span></span></label>
+      <label><span class="cap">Frequency</span><span class="in"><input id="f-freq" inputmode="decimal"><span class="unit">Hz</span></span></label>
+    </div>
+    <label class="check"><input type="checkbox" id="f-rev"> Transistor reversed (C and E pins swapped)</label>
+    <p class="note">Resistors accept 5.6k, 330, 1M. Changes re-simulate automatically.</p>
+
+    <h2>Operating point <span id="region"></span></h2>
+    <table id="op"></table>
+    <p class="note">Measured values are from Table 2 of the report. Day 1 had R1 = 5.57 kΩ; day 2 had R1 = 2.05 kΩ.</p>
+
+    <h2>Gain</h2>
+    <table id="gain"></table>
+
+    <h2>Model</h2>
+    <p class="note" id="model"></p>
+  </aside>
+
+  <main id="main">
+    <section class="card">
+      <div class="card-h">
+        <h3>Circuit, live</h3>
+        <div class="vlegend">Node voltage <span>0 V</span><span class="bar"></span><span id="vcc-max">V<sub>CC</sub></span>
+          <span class="dotkey"></span> current flow</div>
+      </div>
+      <div class="sch-wrap">
+        <svg id="sch" viewBox="0 0 900 520" role="img" aria-label="Schematic of the common-emitter amplifier with live node voltages"></svg>
+        <div class="tip" id="sch-tip" hidden></div>
+      </div>
+      <div class="transport">
+        <button id="play" class="ghost">Pause</button>
+        <input type="range" id="scrub" min="0" max="1" value="0" aria-label="Time">
+        <span id="tlabel" class="mono"></span>
+        <label>Speed <select id="speed">
+          <option value="0.25">¼×</option><option value="0.5">½×</option>
+          <option value="1" selected>1×</option><option value="2">2×</option></select></label>
+      </div>
+      <p class="note">Animation slowed so 1× shows one input cycle every 2 s. Dot speed shows the direction and relative size of each current, but not to scale, so the small signal currents are still visible. Hover a component for its values at this instant.</p>
+    </section>
+
+    <div class="charts">
+      <section class="card" id="c-wave"><div class="card-h"><h3>Input and output</h3><div class="legend"></div></div><div class="plot"></div></section>
+      <section class="card" id="c-load"><div class="card-h"><h3>Load lines and Q-point</h3><div class="legend"></div></div><div class="plot"></div></section>
+      <section class="card" id="c-gain"><div class="card-h"><h3>Gain magnitude vs frequency</h3><div class="legend"></div></div><div class="plot"></div></section>
+    </div>
+  </main>
+</div>
+
+<script>
+const $ = s => document.querySelector(s);
+const NS = 'http://www.w3.org/2000/svg';
+function el(tag, attrs = {}, parent) {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+}
+function h(tag, attrs = {}, text) {
+  const e = document.createElement(tag);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  if (text != null) e.textContent = text;
+  return e;
+}
+const cssv = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+
+// ------------------------------------------------------------ formatting
+const PREFIX = [[1e6, 'M'], [1e3, 'k'], [1, ''], [1e-3, 'm'], [1e-6, 'µ'], [1e-9, 'n']];
+function eng(v, unit, sig = 3) {
+  if (v == null || !isFinite(v)) return '–';
+  const a = Math.abs(v);
+  if (a < 1e-12) return '0 ' + unit;
+  const [m, p] = PREFIX.find(([m]) => a >= m * 0.9995) || PREFIX[PREFIX.length - 1];
+  let t = (v / m).toPrecision(sig);
+  if (t.includes('.') && !t.includes('e')) t = t.replace(/0+$/, '').replace(/\.$/, '');
+  return t + ' ' + p + unit;
+}
+function fmtR(v) {
+  if (v >= 1e6) return +(v / 1e6).toPrecision(4) + 'M';
+  if (v >= 1e3) return +(v / 1e3).toPrecision(4) + 'k';
+  return String(+v.toPrecision(4));
+}
+function parseR(s) {
+  const m = String(s).trim().replace(/Ω|ohms?/i, '').match(/^([0-9]*\.?[0-9]+(?:e-?\d+)?)\s*(meg|k|K|M)?$/);
+  if (!m) return NaN;
+  let v = parseFloat(m[1]);
+  if (m[2] === 'k' || m[2] === 'K') v *= 1e3;
+  else if (m[2] === 'M' || m[2] === 'meg') v *= 1e6;
+  return v;
+}
+const num = s => { const v = parseFloat(String(s).trim()); return /^-?[0-9]*\.?[0-9]+(e-?\d+)?$/.test(String(s).trim()) ? v : NaN; };
+
+// ------------------------------------------------------------ state
+const S = { presets: [], measured: null, data: null, win: [0, 0], pos: 0, playing: true,
+            speed: 1, offsets: {}, Iref: 1, seq: 0, charts: {} };
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+if (reduceMotion) S.playing = false;
+
+function setStatus(msg, err) { const s = $('#status'); s.textContent = msg; s.className = err ? 'err' : ''; }
+
+// ------------------------------------------------------------ form
+const FIELDS = ['VCC', 'R1', 'R2', 'RC', 'RE', 'RL'];
+function fillForm(cfg, vin_pp, freq) {
+  $('#f-VCC').value = cfg.VCC;
+  for (const k of FIELDS.slice(1)) $('#f-' + k).value = fmtR(cfg[k]);
+  $('#f-rev').checked = !!cfg.reversed;
+  if (vin_pp != null) $('#f-vin').value = +(vin_pp * 1e3).toPrecision(4);
+  if (freq != null) $('#f-freq').value = freq;
+}
+function readForm() {
+  const p = { VCC: num($('#f-VCC').value) };
+  for (const k of FIELDS.slice(1)) p[k] = parseR($('#f-' + k).value);
+  p.vin_pp = num($('#f-vin').value) / 1e3;
+  p.freq = num($('#f-freq').value);
+  p.reversed = $('#f-rev').checked;
+  let ok = true;
+  const map = { VCC: 'f-VCC', R1: 'f-R1', R2: 'f-R2', RC: 'f-RC', RE: 'f-RE', RL: 'f-RL', vin_pp: 'f-vin', freq: 'f-freq' };
+  for (const k in map) {
+    const bad = !(p[k] > 0);
+    document.getElementById(map[k]).classList.toggle('bad', bad);
+    if (bad) ok = false;
+  }
+  return ok ? p : null;
+}
+function matchPreset(p) {
+  const hit = S.presets.find(ps => FIELDS.every(k => Math.abs(ps.cfg[k] - p[k]) < 1e-9 * Math.max(1, p[k]))
+                                   && !!ps.cfg.reversed === p.reversed);
+  $('#preset').value = hit ? hit.key : 'custom';
+}
+
+// ------------------------------------------------------------ simulate
+let debounce;
+function scheduleRun() { clearTimeout(debounce); debounce = setTimeout(simulate, 350); }
+async function simulate() {
+  const p = readForm();
+  if (!p) { setStatus('Fix the highlighted values', true); return; }
+  matchPreset(p);
+  const q = new URLSearchParams({ VCC: p.VCC, R1: p.R1, R2: p.R2, RC: p.RC, RE: p.RE, RL: p.RL,
+                                  reversed: p.reversed ? 1 : 0, vin_pp: p.vin_pp, freq: p.freq });
+  history.replaceState(null, '', '#' + q.toString());
+  const seq = ++S.seq;
+  document.body.classList.add('loading');
+  setStatus('Simulating…');
+  try {
+    const r = await fetch('/api/simulate?' + q);
+    const j = await r.json().catch(() => ({ error: 'bad response (' + r.status + ')' }));
+    if (seq !== S.seq) return;
+    if (!r.ok) throw new Error(j.error || r.status);
+    S.data = j;
+    render();
+    setStatus(`Simulated in ${j.elapsed_s.toFixed(2)} s · ${j.tran.t_s.length} time steps`);
+  } catch (e) {
+    if (seq === S.seq) setStatus(String(e.message || e), true);
+  } finally {
+    if (seq === S.seq) document.body.classList.remove('loading');
+  }
+}
+
+// ------------------------------------------------------------ tables
+const REGION = {
+  'active': ['✓', 'Active', '--good'],
+  'saturation': ['!', 'Saturated', '--serious'],
+  'reverse-active': ['⇅', 'Reverse-active', '--warning'],
+  'cutoff': ['✕', 'Cut off', '--critical'],
+};
+const REGION_INK = { '--critical': '#ffffff' };
+function renderTables() {
+  const d = S.data, M = S.measured;
+  const [ic, lab, col] = REGION[d.region] || ['?', d.region, '--ink2'];
+  const b = $('#region'); b.innerHTML = '';
+  const badge = h('span', { class: 'badge' });
+  const icon = h('i', {}, ic); icon.style.background = `var(${col})`; if (REGION_INK[col]) icon.style.color = REGION_INK[col];
+  badge.append(icon, document.createTextNode(lab));
+  b.append(badge);
+
+  const v3 = v => (typeof v === 'number' ? v.toFixed(3) : v);
+  const mA = v => (typeof v === 'number' ? (v * 1e3).toFixed(2) : v);
+  const uA = v => (typeof v === 'number' ? (v * 1e6).toFixed(1) : v);
+  const rows = [
+    ['V_B', 'V', 'VB', v3], ['V_E', 'V', 'VE', v3], ['V_C', 'V', 'VC', v3],
+    ['V_BE', 'V', 'VBE', v3], ['V_CE', 'V', 'VCE', v3],
+    ['I_C', 'mA', 'IC', mA], ['I_E', 'mA', 'IE', mA], ['I_B', 'µA', 'IB', uA],
+    ['β = I_C / I_B', '', 'beta', v => (typeof v === 'number' ? v.toFixed(1) : v)],
+  ];
+  const t = $('#op'); t.innerHTML = '';
+  const hr = h('tr'); ['', 'Simulated', 'Day 1', 'Day 2'].forEach(x => hr.append(h('th', {}, x)));
+  const th = h('thead'); th.append(hr); t.append(th);
+  const tb = h('tbody');
+  for (const [name, unit, k, f] of rows) {
+    const tr = h('tr');
+    tr.append(h('td', {}, name + (unit ? ` (${unit})` : '')), h('td', { class: 'sim' }, f(d[k])));
+    for (const day of ['day1', 'day2']) {
+      const mv = M[day][k];
+      tr.append(h('td', { class: mv == null ? 'na' : '' }, mv == null ? '–' : f(mv)));
+    }
+    tb.append(tr);
+  }
+  t.append(tb);
+
+  const g = $('#gain'); g.innerHTML = '';
+  const gh = h('tr'); ['', 'Simulated', 'Measured'].forEach(x => gh.append(h('th', {}, x)));
+  const gth = h('thead'); gth.append(gh); g.append(gth);
+  const gb = h('tbody');
+  const fstr = eng(d.freq, 'Hz');
+  const at1k = Math.abs(d.freq - 1000) < 1e-6 && Math.abs(d.vin_pp_set - 0.0194) < 1e-6;
+  [[`v_in (mVp-p)`, (d.vin_pp * 1e3).toFixed(1), at1k ? '19.4' : '–'],
+   [`v_out (mVp-p)`, (d.vout_pp * 1e3).toFixed(1), at1k ? '80.4' : '–'],
+   [`A_v, transient at ${fstr}`, d.Av_tran.toFixed(2), at1k ? String(M.gain) : '–'],
+   [`A_v, small-signal at ${fstr}`, d.Av_ac.toFixed(2), '–']].forEach(([a, b2, c]) => {
+    const tr = h('tr');
+    tr.append(h('td', {}, a), h('td', { class: 'sim' }, b2), h('td', { class: c === '–' ? 'na' : '' }, c));
+    gb.append(tr);
+  });
+  g.append(gb);
+}
+
+// ------------------------------------------------------------ schematic
+const SCH = { nodes: {}, flows: {}, tags: {}, labels: {} };
+const NODE_PATHS = {
+  vcc: ['M440,40 V60', 'M360,60 H520', 'M360,60 V110', 'M520,60 V85'],
+  b:   ['M360,210 V315', 'M218,260 H462'],
+  in:  ['M120,341 V260 H206'],
+  c:   ['M520,175 V212 L462,244', 'M520,200 H610'],
+  e:   ['M462,276 L520,308 V350'],
+  out: ['M622,200 H760 V285'],
+  gnd: ['M360,415 V470', 'M520,440 V470', 'M760,385 V470', 'M120,389 V470', 'M120,470 H760', 'M440,470 V484'],
+};
+// positive direction of each branch current
+const FLOW_PATHS = {
+  sup: 'M440,40 V60', r1: 'M440,60 H360 V260', rc: 'M440,60 H520 V200',
+  r2: 'M360,260 V470', ib: 'M360,260 H462', icl: 'M520,200 V212 L462,244',
+  iel: 'M462,276 L520,308 V320', re: 'M520,320 V470',
+  c1: 'M120,470 V260 H206 M218,260 H360', c2: 'M520,200 H610 M622,200 H760 V470',
+};
+function zig(x, y1, y2) {
+  let d = `M${x},${y1}`; const n = 6, hh = (y2 - y1) / n;
+  for (let k = 0; k < n; k++) d += ` L${x + (k % 2 ? -9 : 9)},${y1 + hh * (k + 0.5)}`;
+  return d + ` L${x},${y2}`;
+}
+function arrow(p0, p1, g) {
+  const t = 0.78, tip = [p0[0] + t * (p1[0] - p0[0]), p0[1] + t * (p1[1] - p0[1])];
+  const L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]), u = [(p1[0] - p0[0]) / L, (p1[1] - p0[1]) / L], n = [-u[1], u[0]];
+  const b = [tip[0] - 12 * u[0], tip[1] - 12 * u[1]];
+  return el('polygon', { points: `${tip} ${b[0] + 5.5 * n[0]},${b[1] + 5.5 * n[1]} ${b[0] - 5.5 * n[0]},${b[1] - 5.5 * n[1]}`, fill: 'currentColor', style: 'color:var(--ink)' }, g);
+}
+function drawSchematic() {
+  const s = $('#sch'); s.innerHTML = '';
+  const gw = el('g', {}, s), gc = el('g', {}, s), gf = el('g', {}, s), gt = el('g', {}, s);
+  for (const [node, paths] of Object.entries(NODE_PATHS)) {
+    SCH.nodes[node] = paths.map(d => el('path', { d, class: 'wire' }, gw));
+  }
+  [[440, 60], [360, 260], [520, 200], [360, 470], [520, 470], [440, 470]].forEach(([x, y]) => el('circle', { cx: x, cy: y, r: 4.5, class: 'jn' }, gw));
+  el('circle', { cx: 440, cy: 36, r: 5, fill: 'var(--panel)', stroke: 'var(--ink)', 'stroke-width': 2 }, gw);
+  el('path', { d: 'M424,484 H456 M430,491 H450 M436,498 H444', class: 'comp', 'stroke-width': 2.5 }, gw);
+
+  const comp = (id, build, hit) => {
+    const g = el('g', { class: 'compg', 'data-id': id }, gc);
+    build(g);
+    el('rect', { ...hit, class: 'hit' }, g);
+    g.addEventListener('pointerenter', () => { g.classList.add('hot'); SCH.hover = id; });
+    g.addEventListener('pointerleave', () => { g.classList.remove('hot'); SCH.hover = null; $('#sch-tip').hidden = true; });
+    g.addEventListener('pointermove', ev => { SCH.pointer = ev; showSchTip(); });
+    return g;
+  };
+  const rLabel = (g, id, x, y, anchor) => {
+    el('text', { x, y, class: 'lbl', 'text-anchor': anchor }, g).textContent = id;
+    SCH.labels[id] = el('text', { x, y: y + 16, class: 'lbl2', 'text-anchor': anchor }, g);
+  };
+  const res = (id, x, y1, y2, lx, ly, anchor) => comp(id, g => {
+    el('path', { d: zig(x, y1, y2), class: 'comp' }, g); rLabel(g, id, lx, ly, anchor);
+  }, { x: x - 22, y: y1 - 4, width: 44, height: y2 - y1 + 8 });
+  res('R1', 360, 110, 210, 340, 156, 'end');
+  res('R2', 360, 315, 415, 340, 360, 'end');
+  res('RC', 520, 85, 175, 540, 126, 'start');
+  res('RE', 520, 350, 440, 540, 392, 'start');
+  res('RL', 760, 285, 385, 780, 330, 'start');
+  const cap = (id, x, y, lx, ly) => comp(id, g => {
+    el('path', { d: `M${x},${y - 18} V${y + 18} M${x + 12},${y - 18} V${y + 18}`, class: 'plate' }, g);
+    el('text', { x: lx, y: ly, class: 'lbl', 'text-anchor': 'middle' }, g).textContent = id;
+    el('text', { x: lx, y: ly + 16, class: 'lbl2', 'text-anchor': 'middle' }, g).textContent = '10 µF';
+  }, { x: x - 12, y: y - 24, width: 36, height: 48 });
+  cap('C1', 206, 260, 212, 304);
+  cap('C2', 610, 200, 616, 244);
+  comp('VIN', g => {
+    el('circle', { cx: 120, cy: 365, r: 24, class: 'comp' }, g);
+    el('path', { d: 'M106,365 q7,-13 14,0 t14,0', class: 'comp' }, g);
+    el('text', { x: 154, y: 360, class: 'lbl' }, g).textContent = 'v_in';
+    SCH.labels.VIN = el('text', { x: 154, y: 376, class: 'lbl2' }, g);
+  }, { x: 92, y: 337, width: 160, height: 56 });
+  SCH.q = comp('Q1', g => {
+    el('circle', { cx: 492, cy: 260, r: 40, class: 'comp', 'stroke-width': 1.5 }, g);
+    el('path', { d: 'M462,228 V292', class: 'comp', 'stroke-width': 4 }, g);
+    SCH.qArrow = el('g', {}, g);
+    SCH.pinTop = el('text', { x: 528, y: 226, class: 'lbl2' }, g);
+    SCH.pinBot = el('text', { x: 528, y: 302, class: 'lbl2' }, g);
+    el('text', { x: 448, y: 252, class: 'lbl2', 'text-anchor': 'end' }, g).textContent = 'B';
+    el('text', { x: 546, y: 256, class: 'lbl' }, g).textContent = 'Q1';
+    el('text', { x: 546, y: 272, class: 'lbl2' }, g).textContent = 'BC547B';
+    SCH.revBadge = el('text', { x: 452, y: 330, class: 'lbl', 'text-anchor': 'end', fill: 'var(--serious)' }, g);
+  }, { x: 446, y: 214, width: 92, height: 92 });
+
+  for (const [k, d] of Object.entries(FLOW_PATHS)) SCH.flows[k] = el('path', { d, class: 'flow' }, gf);
+
+  const tag = (node, x, y, key) => {
+    const g = el('g', { class: 'tag' }, gt);
+    const r = el('rect', { rx: 4, ry: 4 }, g);
+    const t = el('text', { x: x + 6, y }, g);
+    const k = el('tspan', { class: 'k' }, t); k.textContent = key + ' ';
+    const v = el('tspan', { 'font-weight': 600 }, t);
+    SCH.tags[node] = { r, t, v, x, y };
+  };
+  tag('vcc', 452, 41, 'V_CC'); tag('b', 368, 248, 'V_B'); tag('c', 528, 190, 'V_C');
+  tag('e', 528, 338, 'V_E'); tag('out', 770, 194, 'v_out'); tag('in', 128, 234, 'v_in');
+}
+function setTransistor(rev) {
+  SCH.qArrow.innerHTML = '';
+  if (rev) arrow([462, 244], [520, 212], SCH.qArrow); else arrow([462, 276], [520, 308], SCH.qArrow);
+  SCH.pinTop.textContent = rev ? 'E' : 'C';
+  SCH.pinBot.textContent = rev ? 'C' : 'E';
+  SCH.revBadge.textContent = rev ? '⇅ reversed' : '';
+}
+function hexRGB(hx) { const n = parseInt(hx.replace('#', ''), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
+let RAMP;
+function vColor(v, vcc) {
+  const f = Math.max(0, Math.min(1, v / vcc));
+  const c = RAMP[0].map((a, i) => Math.round(a + (RAMP[1][i] - a) * f));
+  return `rgb(${c})`;
+}
+
+// values of everything at time index i
+function frame(i) {
+  const T = S.data.tran, vcc = S.data.cfg.VCC;
+  const f = {
+    t: T.t_s[i],
+    v: { vcc, b: T.v_B_V[i], c: T.v_C_V[i], e: T.v_E_V[i], out: T.v_out_V[i], in: T.v_in_V[i], gnd: 0 },
+    i: { r1: T.i_R1_A[i], r2: T.i_R2_A[i], rc: T.i_RC_A[i], re: T.i_RE_A[i], rl: T.i_RL_A[i],
+         ib: T.i_B_A[i], c1: T.i_C1_A[i] },
+  };
+  f.i.icl = f.i.rc - f.i.rl; f.i.iel = f.i.re; f.i.c2 = f.i.rl; f.i.sup = f.i.r1 + f.i.rc;
+  return f;
+}
+function updateSchematic(F) {
+  const vcc = S.data.cfg.VCC;
+  for (const [node, paths] of Object.entries(SCH.nodes)) {
+    const col = vColor(F.v[node], vcc);
+    paths.forEach(p => p.setAttribute('stroke', col));
+  }
+  const fmtV = (node, v) => (node === 'in' || node === 'out') ? eng(v, 'V') : v.toFixed(3) + ' V';
+  for (const [node, tg] of Object.entries(SCH.tags)) {
+    tg.v.textContent = fmtV(node, F.v[node]);
+    const bb = tg.t.getBBox();
+    tg.r.setAttribute('x', bb.x - 5); tg.r.setAttribute('y', bb.y - 3);
+    tg.r.setAttribute('width', bb.width + 10); tg.r.setAttribute('height', bb.height + 6);
+  }
+}
+function moveFlows(F, dt) {
+  for (const [k, p] of Object.entries(SCH.flows)) {
+    const i = F.i[k];
+    const on = Math.abs(i) > 1e-9;
+    p.style.visibility = on ? 'visible' : 'hidden';
+    if (!on) continue;
+    const sp = Math.sign(i) * 90 * Math.pow(Math.abs(i) / S.Iref, 0.4);
+    S.offsets[k] = ((S.offsets[k] || 0) - sp * dt) % 1800;
+    p.setAttribute('stroke-dashoffset', S.offsets[k].toFixed(2));
+  }
+}
+function showSchTip() {
+  const id = SCH.hover, ev = SCH.pointer;
+  if (!id || !ev || !S.data) return;
+  const F = frame(curIndex()), c = S.data.cfg, d = S.data;
+  const R = { R1: ['vcc', 'b', 'r1'], R2: ['b', 'gnd', 'r2'], RC: ['vcc', 'c', 'rc'], RE: ['e', 'gnd', 're'], RL: ['out', 'gnd', 'rl'] };
+  let title, rows;
+  if (R[id]) {
+    const [a, b, k] = R[id], v = F.v[a] - F.v[b], i = F.i[k];
+    title = `${id} · ${fmtR(c[id])}Ω`;
+    rows = [[eng(i, 'A'), 'current'], [eng(v, 'V'), 'across'], [eng(v * i, 'W'), 'power']];
+  } else if (id === 'C1' || id === 'C2') {
+    const [a, b, k] = id === 'C1' ? ['in', 'b', 'c1'] : ['c', 'out', 'c2'];
+    title = `${id} · 10 µF coupling`;
+    rows = [[eng(F.i[k], 'A'), 'current'], [eng(F.v[a] - F.v[b], 'V'), 'across']];
+  } else if (id === 'VIN') {
+    title = 'Signal source';
+    rows = [[eng(F.v.in, 'V'), 'now'], [eng(d.vin_pp_set, 'V') + 'p-p', 'amplitude'], [eng(d.freq, 'Hz'), 'frequency']];
+  } else {
+    title = `Q1 · BC547B${c.reversed ? ' (reversed)' : ''}`;
+    rows = [[(REGION[d.region] || [, d.region])[1], 'region (DC)'], [eng(F.i.icl, 'A'), 'I_C'], [eng(F.i.ib, 'A'), 'I_B'],
+            [eng(F.i.iel, 'A'), 'I_E'], [eng(F.v.b - F.v.e, 'V'), 'V_BE'], [eng(F.v.c - F.v.e, 'V'), 'V_CE'],
+            [d.beta.toFixed(1), 'β (DC)']];
+  }
+  tip($('#sch-tip'), $('.sch-wrap'), ev, title, rows.map(([v, l]) => ({ v, l })));
+}
+function tip(box, wrap, ev, title, rows) {
+  box.innerHTML = '';
+  box.append(h('div', { class: 'tt' }, title));
+  for (const r of rows) {
+    const row = h('div', { class: 'row' });
+    if (r.color) { const k = h('span', { class: 'key' + (r.dash ? ' dash' : '') }); k.style.borderColor = r.color; row.append(k); }
+    row.append(h('b', {}, r.v), h('span', {}, r.l));
+    box.append(row);
+  }
+  box.hidden = false;
+  const wr = wrap.getBoundingClientRect();
+  let x = ev.clientX - wr.left + 14, y = ev.clientY - wr.top + 14;
+  const bw = box.offsetWidth, bh = box.offsetHeight;
+  if (x + bw > wr.width) x = ev.clientX - wr.left - bw - 14;
+  if (y + bh > wr.height) y = Math.max(0, ev.clientY - wr.top - bh - 14);
+  box.style.left = x + 'px'; box.style.top = y + 'px';
+}
+
+// ------------------------------------------------------------ charts
+function niceTicks(lo, hi, n = 5) {
+  const raw = (hi - lo) / n, mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map(m => m * mag).find(s => s >= raw);
+  const out = [];
+  for (let t = Math.ceil(lo / step - 1e-9) * step; t <= hi + step * 1e-9; t += step) out.push(+t.toPrecision(10));
+  return out;
+}
+function niceMax(v, n = 4) {
+  const t = niceTicks(0, v, n), step = t.length > 1 ? t[1] - t[0] : v;
+  let top = t[t.length - 1];
+  while (top < v * 0.9999) top = +(top + step).toPrecision(10);
+  return top;
+}
+let chartId = 0;
+function makeChart(card, spec) {
+  const box = card.querySelector('.plot'); box.innerHTML = '';
+  const leg = card.querySelector('.legend'); leg.innerHTML = '';
+  const named = spec.series.filter(s => s.legend !== false);
+  if (named.length > 1) for (const s of named) {
+    const k = h('span', { class: 'key' + (s.dash ? ' dash' : '') }); k.style.borderColor = s.color;
+    const it = h('span'); it.append(k, document.createTextNode(s.name)); leg.append(it);
+  }
+  const W = Math.max(260, box.clientWidth), H = box.clientHeight || 260;
+  const m = { l: 50, r: 16, t: 12, b: 38 }, pw = W - m.l - m.r, ph = H - m.t - m.b;
+  const lx = spec.xlog ? Math.log10 : (v => v);
+  const x0 = lx(spec.xlim[0]), x1 = lx(spec.xlim[1]), [y0, y1] = spec.ylim;
+  const X = v => m.l + pw * (lx(v) - x0) / (x1 - x0);
+  const Y = v => m.t + ph * (1 - (v - y0) / (y1 - y0));
+  const invX = px => { const t = x0 + (px - m.l) / pw * (x1 - x0); return spec.xlog ? 10 ** t : t; };
+  const svg = el('svg', { width: W, height: H, viewBox: `0 0 ${W} ${H}`, class: 'chart' }, box);
+  const id = 'clip' + (++chartId);
+  el('rect', { x: m.l, y: m.t, width: pw, height: ph }, el('clipPath', { id }, svg));
+  const xt = spec.xlog ? (() => { const a = []; for (let k = Math.ceil(x0); k <= x1; k++) a.push(10 ** k); return a; })() : niceTicks(...spec.xlim);
+  for (const t of xt) {
+    el('line', { x1: X(t), x2: X(t), y1: m.t, y2: m.t + ph, class: 'gridl' }, svg);
+    el('text', { x: X(t), y: m.t + ph + 16, class: 'tick', 'text-anchor': 'middle' }, svg).textContent =
+      spec.xlog ? (t >= 1000 ? t / 1000 + 'k' : t) : +t.toPrecision(6);
+  }
+  for (const t of niceTicks(y0, y1)) {
+    el('line', { x1: m.l, x2: m.l + pw, y1: Y(t), y2: Y(t), class: 'gridl' }, svg);
+    el('text', { x: m.l - 7, y: Y(t) + 4, class: 'tick', 'text-anchor': 'end' }, svg).textContent = +t.toPrecision(6);
+  }
+  const base = (y0 <= 0 && y1 >= 0) ? Y(0) : m.t + ph;
+  el('line', { x1: m.l, x2: m.l + pw, y1: base, y2: base, class: 'axisl' }, svg);
+  el('text', { x: m.l + pw / 2, y: H - 4, class: 'alabel', 'text-anchor': 'middle' }, svg).textContent = spec.xlabel;
+  el('text', { transform: `translate(13,${m.t + ph / 2}) rotate(-90)`, class: 'alabel', 'text-anchor': 'middle' }, svg).textContent = spec.ylabel;
+  const plot = el('g', { 'clip-path': `url(#${id})` }, svg);
+  for (const s of spec.series) {
+    const pts = s.xs.map((x, i) => `${X(x).toFixed(1)},${Y(s.ys[i]).toFixed(1)}`).join(' ');
+    el('polyline', { points: pts, fill: 'none', stroke: s.color, 'stroke-width': 2, 'stroke-linejoin': 'round',
+                     'stroke-linecap': 'round', ...(s.dash ? { 'stroke-dasharray': s.dash } : {}) }, plot);
+    if (s.labelAt != null) {
+      el('text', { x: X(s.xs[s.labelAt]), y: Y(s.ys[s.labelAt]) - 8, class: 'plabel', 'text-anchor': 'middle' }, svg).textContent = s.name;
+    }
+  }
+  const cursor = el('line', { y1: m.t, y2: m.t + ph, class: 'cursor', visibility: 'hidden' }, svg);
+  const marker = el('circle', { r: 6, fill: 'var(--s3)', stroke: 'var(--panel)', 'stroke-width': 2, visibility: 'hidden' }, svg);
+  const tipEl = h('div', { class: 'tip', hidden: '' }); box.append(tipEl);
+  for (const p of spec.points || []) {
+    const g = el('g', {}, svg);
+    if (p.hollow) el('circle', { cx: X(p.x), cy: Y(p.y), r: 5, fill: 'var(--panel)', stroke: 'var(--ink)', 'stroke-width': 2 }, g);
+    else el('circle', { cx: X(p.x), cy: Y(p.y), r: 6, fill: 'var(--ink)', stroke: 'var(--panel)', 'stroke-width': 2 }, g);
+    const left = p.side === 'l';
+    el('text', { x: X(p.x) + (left ? -10 : 10), y: Y(p.y) + (p.dy ?? 4), class: 'plabel', 'text-anchor': left ? 'end' : 'start' }, g).textContent = p.name;
+    const hit = el('circle', { cx: X(p.x), cy: Y(p.y), r: 13, fill: 'transparent', tabindex: 0 }, g);
+    const show = ev => tip(tipEl, box, ev, p.title || p.name, p.rows);
+    hit.addEventListener('pointermove', show);
+    hit.addEventListener('focus', () => { const r = hit.getBoundingClientRect(); show({ clientX: r.x + 13, clientY: r.y + 13 }); });
+    hit.addEventListener('pointerleave', () => tipEl.hidden = true);
+    hit.addEventListener('blur', () => tipEl.hidden = true);
+  }
+  const hov = spec.series.filter(s => s.hover !== false);
+  if (hov.length) {
+    const cross = el('line', { y1: m.t, y2: m.t + ph, class: 'cross', visibility: 'hidden' }, svg);
+    const dots = hov.map(s => el('circle', { r: 4, fill: s.color, stroke: 'var(--panel)', 'stroke-width': 2, visibility: 'hidden' }, svg));
+    const ov = el('rect', { x: m.l, y: m.t, width: pw, height: ph, fill: 'transparent' }, svg);
+    svg.insertBefore(ov, svg.querySelector('g:not([clip-path])') || null);
+    ov.addEventListener('pointermove', ev => {
+      const r = svg.getBoundingClientRect(), xv = invX(ev.clientX - r.left);
+      const xs = hov[0].xs;
+      let lo = 0, hi = xs.length - 1;
+      while (hi - lo > 1) { const mid = (lo + hi) >> 1; if (xs[mid] < xv) lo = mid; else hi = mid; }
+      const i = Math.abs(xs[lo] - xv) < Math.abs(xs[hi] - xv) ? lo : hi;
+      cross.setAttribute('x1', X(xs[i])); cross.setAttribute('x2', X(xs[i])); cross.setAttribute('visibility', 'visible');
+      hov.forEach((s, k) => { dots[k].setAttribute('cx', X(s.xs[i])); dots[k].setAttribute('cy', Y(s.ys[i])); dots[k].setAttribute('visibility', 'visible'); });
+      tip(tipEl, box, ev, spec.xfmt(xs[i]), hov.map(s => ({ v: spec.yfmt(s.ys[i]), l: s.name, color: s.color, dash: s.dash })));
+    });
+    ov.addEventListener('pointerleave', () => { cross.setAttribute('visibility', 'hidden'); dots.forEach(d => d.setAttribute('visibility', 'hidden')); tipEl.hidden = true; });
+  }
+  return {
+    cursor(x) { cursor.setAttribute('x1', X(x)); cursor.setAttribute('x2', X(x)); cursor.setAttribute('visibility', 'visible'); },
+    marker(x, y) { marker.setAttribute('cx', X(x)); marker.setAttribute('cy', Y(y)); marker.setAttribute('visibility', 'visible'); },
+  };
+}
+
+function buildCharts() {
+  const d = S.data, T = d.tran, [a, b] = S.win, c = d.cfg, M = S.measured;
+  const S1 = cssv('--s1'), S2 = cssv('--s2'), S3 = cssv('--s3');
+  // --- waveform
+  const t0 = T.t_s[a];
+  const ts = [], vin = [], vout = [];
+  let mean = 0; for (let i = a; i < b; i++) mean += T.v_out_V[i]; mean /= (b - a);
+  for (let i = a; i < b; i++) { ts.push((T.t_s[i] - t0) * 1e3); vin.push(T.v_in_V[i]); vout.push(T.v_out_V[i] - mean); }
+  const peak = Math.max(...vout.map(Math.abs), ...vin.map(Math.abs));
+  const [sc, un] = peak >= 1 ? [1, 'V'] : [1e3, 'mV'];
+  const lim = niceMax(peak * sc * 1.12, 4) || 1;
+  const argmax = arr => arr.indexOf(Math.max(...arr));
+  const per = ts.length / Math.round((b - a) / 200);
+  const half = arr => arr.slice(0, Math.round(per));
+  S.charts.wave = makeChart($('#c-wave'), {
+    xlabel: `Time (ms) · ${eng(d.freq, 'Hz')}`, ylabel: `Voltage (${un}, output AC part)`,
+    xlim: [0, ts[ts.length - 1]], ylim: [-lim, lim],
+    xfmt: x => `t = ${x.toFixed(3)} ms`, yfmt: y => `${y.toFixed(un === 'V' ? 3 : 1)} ${un}`,
+    series: [{ name: 'v_in', xs: ts, ys: vin.map(v => v * sc), color: S1, labelAt: argmax(half(vin)) },
+             { name: 'v_out', xs: ts, ys: vout.map(v => v * sc), color: S2, labelAt: argmax(half(vout)) }],
+  });
+  // --- load lines
+  const rdc = c.RC + c.RE, rac = c.RC * c.RL / (c.RC + c.RL) + c.RE;
+  const iq = d.IC * 1e3, vq = d.VCE;
+  const traj = { xs: [], ys: [] };
+  for (let i = a; i < b; i++) { traj.xs.push(T.v_C_V[i] - T.v_E_V[i]); traj.ys.push((T.i_RC_A[i] - T.i_RL_A[i]) * 1e3); }
+  const ymax = Math.max(c.VCC / rdc * 1e3, iq + vq / rac * 1e3, ...traj.ys, M.day2.IC * 1e3) * 1.08;
+  const qrow = (vce, ic) => [{ v: vce.toFixed(2) + ' V', l: 'V_CE' }, { v: ic.toFixed(2) + ' mA', l: 'I_C' }];
+  S.charts.load = makeChart($('#c-load'), {
+    xlabel: 'V_CE (V)', ylabel: 'I_C (mA)', xlim: [0, Math.ceil(c.VCC * 1.08)], ylim: [0, niceMax(ymax)],
+    series: [
+      { name: 'DC load line', xs: [0, c.VCC], ys: [c.VCC / rdc * 1e3, 0], color: S1, hover: false },
+      { name: 'AC load line', xs: [0, vq + iq * 1e-3 * rac], ys: [iq + vq / rac * 1e3, 0], color: S2, dash: '6 4', hover: false },
+      { name: 'Signal swing', xs: traj.xs, ys: traj.ys, color: S3, hover: false },
+    ],
+    points: [
+      { name: 'Sim Q', x: vq, y: iq, side: 'l', dy: -12, rows: qrow(vq, iq), title: 'Simulated Q-point' },
+      { name: 'Day 1', x: M.day1.VCE, y: M.day1.IC * 1e3, hollow: true, dy: 15, rows: qrow(M.day1.VCE, M.day1.IC * 1e3), title: 'Measured, day 1' },
+      { name: 'Day 2', x: M.day2.VCE, y: M.day2.IC * 1e3, hollow: true, dy: -9, rows: qrow(M.day2.VCE, M.day2.IC * 1e3), title: 'Measured, day 2' },
+    ],
+  });
+  // --- gain vs f
+  const ys = d.sweep.av, top = niceMax(Math.max(...ys) * 1.15);
+  S.charts.gain = makeChart($('#c-gain'), {
+    xlabel: 'Frequency (Hz)', ylabel: '|A_v| (V/V)', xlog: true, xlim: [1, 1e5], ylim: [0, top],
+    xfmt: f => eng(f, 'Hz'), yfmt: v => v.toFixed(2),
+    series: [{ name: '|A_v|', xs: d.sweep.f, ys, color: S1 }],
+    points: [{ name: `${Math.abs(d.Av_ac).toFixed(2)} at ${eng(d.freq, 'Hz')}`, x: d.freq, y: Math.abs(d.Av_ac),
+               dy: 18, side: d.freq > 3000 ? 'l' : 'r', title: 'Test frequency',
+               rows: [{ v: d.Av_ac.toFixed(3), l: 'A_v (signed)' }, { v: eng(d.freq, 'Hz'), l: 'frequency' }] }],
+  });
+}
+
+// ------------------------------------------------------------ playback
+function curIndex() { const [a, b] = S.win; return a + (Math.floor(S.pos) % (b - a)); }
+function render() {
+  const d = S.data, n = d.tran.t_s.length;
+  S.win = [Math.floor((n - 1) / 2), n - 1];
+  S.pos = 0;
+  const T = d.tran; let mx = 0;
+  for (const k of ['i_R1_A', 'i_R2_A', 'i_RC_A', 'i_RE_A', 'i_RL_A', 'i_B_A', 'i_C1_A'])
+    for (let i = S.win[0]; i < S.win[1]; i++) mx = Math.max(mx, Math.abs(T[k][i]));
+  S.Iref = mx || 1;
+  const c = d.cfg;
+  for (const k of ['R1', 'R2', 'RC', 'RE', 'RL']) SCH.labels[k].textContent = fmtR(c[k]) + 'Ω';
+  SCH.labels.VIN.textContent = `${eng(d.vin_pp_set, 'V')}p-p, ${eng(d.freq, 'Hz')}`;
+  $('#vcc-max').textContent = c.VCC + ' V';
+  setTransistor(c.reversed);
+  const sc = $('#scrub'); sc.max = S.win[1] - S.win[0] - 1;
+  renderTables();
+  buildCharts();
+  drawFrame();
+}
+function drawFrame() {
+  if (!S.data) return;
+  const i = curIndex(), F = frame(i);
+  updateSchematic(F);
+  const [a] = S.win;
+  $('#scrub').value = i - a;
+  $('#tlabel').textContent = `t = ${((F.t - S.data.tran.t_s[a]) * 1e3).toFixed(3)} ms`;
+  S.charts.wave?.cursor((F.t - S.data.tran.t_s[a]) * 1e3);
+  S.charts.load?.marker(F.v.c - F.v.e, F.i.icl * 1e3);
+  if (SCH.hover) showSchTip();
+}
+let last = null;
+function tick(ts) {
+  const dt = last == null ? 0 : Math.min(0.1, (ts - last) / 1000); last = ts;
+  if (S.data) {
+    if (S.playing) {
+      S.pos += dt * S.speed * 100;        // 200 steps per cycle -> 1 cycle per 2 s at 1x
+      drawFrame();
+    }
+    if (!reduceMotion) moveFlows(frame(curIndex()), dt * (S.playing ? 1 : 0.35));
+  }
+  requestAnimationFrame(tick);
+}
+
+// ------------------------------------------------------------ wiring
+$('#play').onclick = () => { S.playing = !S.playing; $('#play').textContent = S.playing ? 'Pause' : 'Play'; };
+$('#scrub').oninput = e => { S.pos = +e.target.value; S.playing = false; $('#play').textContent = 'Play'; drawFrame(); };
+$('#speed').onchange = e => { S.speed = +e.target.value; };
+$('#run').onclick = simulate;
+$('#preset').onchange = e => {
+  const p = S.presets.find(x => x.key === e.target.value);
+  if (p) { fillForm(p.cfg); simulate(); }
+};
+for (const inp of document.querySelectorAll('#form input')) {
+  inp.addEventListener('input', scheduleRun);
+  inp.addEventListener('keydown', e => { if (e.key === 'Enter') { clearTimeout(debounce); simulate(); } });
+}
+$('#f-rev').addEventListener('change', () => { clearTimeout(debounce); simulate(); });
+let rsz; addEventListener('resize', () => { clearTimeout(rsz); rsz = setTimeout(() => { if (S.data) { buildCharts(); drawFrame(); } }, 150); });
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+  RAMP = [hexRGB(cssv('--v0')), hexRGB(cssv('--v1'))]; if (S.data) { buildCharts(); drawFrame(); }
+});
+
+(async function init() {
+  RAMP = [hexRGB(cssv('--v0')), hexRGB(cssv('--v1'))];
+  if (!S.playing) $('#play').textContent = 'Play';
+  drawSchematic();
+  try {
+    const j = await (await fetch('/api/presets')).json();
+    S.presets = j.presets; S.measured = j.measured;
+    const sel = $('#preset');
+    for (const p of j.presets) sel.append(h('option', { value: p.key }, p.name));
+    sel.append(h('option', { value: 'custom' }, 'Custom'));
+    const m = j.model;
+    $('#model').textContent = `Gummel-Poon, NXP BC547B: IS = ${m.IS.toExponential(2)} A, BF = ${m.BF}, BR = ${m.BR}, ` +
+      `VAF = ${m.VAF} V, VAR = ${m.VAR} V, at ${j.temp_C} °C. DC operating point by Newton-Raphson; ` +
+      `transient by trapezoidal integration, 200 steps per cycle, last 5 of 10 cycles shown; junction capacitances ignored (they only matter in the MHz range).`;
+    const hp = new URLSearchParams(location.hash.slice(1));
+    if (hp.has('VCC')) {
+      fillForm({ VCC: +hp.get('VCC'), R1: +hp.get('R1'), R2: +hp.get('R2'), RC: +hp.get('RC'), RE: +hp.get('RE'),
+                 RL: +hp.get('RL'), reversed: hp.get('reversed') === '1' }, +hp.get('vin_pp'), +hp.get('freq'));
+    } else {
+      fillForm(j.presets.find(p => p.key === j.defaults.preset).cfg, j.defaults.vin_pp, j.defaults.freq);
+    }
+    await simulate();
+  } catch (e) { setStatus('Could not reach the simulator: ' + (e.message || e), true); }
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

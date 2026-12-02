@@ -197,9 +197,16 @@ class Circuit:
         v = self.voltages(self.x_op, {"vcc": c["VCC"], "in": 0.0})
         ic = (c["VCC"] - v["cr"]) / c["RC"]             # into the collector node
         ie = v["er"] / c["RE"]                           # out of the emitter node
-        ib = (c["VCC"] - v["b"]) / c["R1"] - v["b"] / c["R2"]
-        return dict(VB=v["b"], VE=v["er"], VC=v["cr"], VBE=v["b"] - v["er"],
-                    VCE=v["cr"] - v["er"], IC=ic, IE=ie, IB=ib, beta=ic / ib)
+        ir1, ir2 = (c["VCC"] - v["b"]) / c["R1"], v["b"] / c["R2"]
+        ib = ir1 - ir2
+        # region of the device itself (its own B-E and B-C junctions)
+        dvbe, dvbc = v["bi"] - v["ei"], v["bi"] - v["ci"]
+        on_be, on_bc = dvbe > 0.5, dvbc > 0.5
+        region = ("saturation" if on_be and on_bc else "active" if on_be
+                  else "reverse-active" if on_bc else "cutoff")
+        return dict(VCC=c["VCC"], VB=v["b"], VE=v["er"], VC=v["cr"], VBE=v["b"] - v["er"],
+                    VCE=v["cr"] - v["er"], IC=ic, IE=ie, IB=ib, beta=ic / ib,
+                    IR1=ir1, IR2=ir2, region=region, dev_vbe=dvbe, dev_vbc=dvbc)
 
     def ac_gain(self, freq):
         """Small-signal v(out)/v(in) at one frequency."""
@@ -225,7 +232,7 @@ class Circuit:
         v0 = self.voltages(x, {"vcc": c["VCC"], "in": 0.0})
         vprev = [v0[a] - v0[b] for a, b, _ in self.caps]
         iprev = [0.0] * len(self.caps)
-        rows = [(0.0, 0.0, v0["out"], v0["cr"], v0["b"], v0["er"])]
+        rows = [self._row(0.0, v0)]
         steps = int(round(t_stop / dt))
         for n in range(1, steps + 1):
             t = n * dt
@@ -236,8 +243,40 @@ class Circuit:
                 vab = v[a] - v[b]
                 iprev[k] = (2 * cap / dt) * (vab - vprev[k]) - iprev[k]
                 vprev[k] = vab
-            rows.append((t, v["in"], v["out"], v["cr"], v["b"], v["er"]))
+            rows.append(self._row(t, v))
         return rows
+
+    TRAN_COLS = ["t_s", "v_in_V", "v_out_V", "v_C_V", "v_B_V", "v_E_V", "i_R1_A", "i_R2_A",
+                 "i_RC_A", "i_RE_A", "i_RL_A", "i_B_A", "i_C1_A"]
+
+    def _row(self, t, v):
+        c = self.cfg
+        ir1, ir2 = (c["VCC"] - v["b"]) / c["R1"], v["b"] / c["R2"]
+        irc, ire, irl = (c["VCC"] - v["cr"]) / c["RC"], v["er"] / c["RE"], v["out"] / c["RL"]
+        ib = (v["b"] - v["bi"]) / BJT["RB"]
+        ic1 = ir2 + ib - ir1                      # KCL at the base node
+        return (t, v["in"], v["out"], v["cr"], v["b"], v["er"], ir1, ir2, irc, ire, irl, ib, ic1)
+
+
+def simulate(cfg, vin_pp=VIN_PP, freq=F_TEST, cycles=10, per_cycle=200):
+    """Run every analysis on one configuration and return plain data."""
+    ckt = Circuit(cfg)
+    ckt.op()
+    r = ckt.op_report()
+    av = ckt.ac_gain(freq)
+    r["Av_ac"] = abs(av) * (1 if av.real > 0 else -1)
+    rows = ckt.transient(t_stop=cycles / freq, dt=1 / (freq * per_cycle), vin_pp=vin_pp, freq=freq)
+    tail = rows[len(rows) // 2:]
+    vin = [row[1] for row in tail]
+    vout = [row[2] for row in tail]
+    r["vin_pp"] = max(vin) - min(vin)
+    r["vout_pp"] = max(vout) - min(vout)
+    mean_out = sum(vout) / len(vout)
+    corr = sum(a * (b - mean_out) for a, b in zip(vin, vout))
+    r["Av_tran"] = (-1 if corr < 0 else 1) * r["vout_pp"] / max(r["vin_pp"], 1e-15)
+    r["sweep"] = [(f, abs(ckt.ac_gain(f))) for f in [10 ** (k / 20) for k in range(0, 101)]]
+    r["rows"] = rows
+    return r
 
 
 # ------------------------------------------------------------- SVG charts
@@ -341,26 +380,12 @@ def main():
 
     results = {}
     for cfg in CONFIGS:
-        ckt = Circuit(cfg)
-        ckt.op()
-        r = ckt.op_report()
-        r["Av_ac"] = ckt.ac_gain(F_TEST)
-        rows = ckt.transient()
-        tail = [row for row in rows if row[0] >= 5e-3 - 1e-12]
-        vin = [row[1] for row in tail]
-        vout = [row[2] for row in tail]
-        r["vin_pp"] = max(vin) - min(vin)
-        r["vout_pp"] = max(vout) - min(vout)
-        mean_out = sum(vout) / len(vout)
-        corr = sum(a * (b - mean_out) for a, b in zip(vin, vout))
-        r["Av_tran"] = (-1 if corr < 0 else 1) * r["vout_pp"] / r["vin_pp"]
-        r["sweep"] = [(f, abs(ckt.ac_gain(f))) for f in
-                      [10 ** (k / 20) for k in range(0, 101)]]          # 1 Hz .. 100 kHz
-        r["rows"] = rows
+        r = simulate(cfg)
+        rows = r["rows"]
         results[cfg["key"]] = r
         with open(os.path.join(out, f"tran_{cfg['key']}.csv"), "w", newline="") as fh:
             w = csv.writer(fh)
-            w.writerow(["t_s", "v_in_V", "v_out_V", "v_C_V", "v_B_V", "v_E_V"])
+            w.writerow(Circuit.TRAN_COLS)
             w.writerows(rows)
         print(f"{cfg['name']}: IC={r['IC']*1e3:.3f} mA  VCE={r['VCE']:.3f} V  "
               f"beta={r['beta']:.1f}  Av={r['Av_tran']:.2f}")
@@ -395,7 +420,7 @@ def main():
                  f"{g[2]['vout_pp']*1e3:.1f} | | {g[3]['vout_pp']*1e3:.1f} | {g[4]['vout_pp']*1e3:.1f} | 80.4 |")
     lines.append(f"| A_v, transient | {g[0]['Av_tran']:.2f} | **{g[1]['Av_tran']:.2f}** | {g[2]['Av_tran']:.2f} | | "
                  f"{g[3]['Av_tran']:.2f} | {g[4]['Av_tran']:.2f} | {MEAS['gain']} |")
-    sac = [abs(r["Av_ac"]) * (1 if r["Av_ac"].real > 0 else -1) for r in g]
+    sac = [r["Av_ac"] for r in g]
     lines.append(f"| A_v, small-signal AC | {sac[0]:.2f} | **{sac[1]:.2f}** | {sac[2]:.2f} | | "
                  f"{sac[3]:.2f} | {sac[4]:.2f} | |")
     lines += ["", "Measured gain (-4.14) is listed under day 2, as in the report. "
