@@ -26,7 +26,8 @@ into a Windows browser. Stop it with `Ctrl+C`.
 - **Side panel:** edit V_CC, the resistors, v_in and the frequency, or flip the
   transistor around; the circuit re-simulates in under a second. Every result
   sits next to the day-1 and day-2 measurements from the report.
-- **Charts:** input/output waveform, DC/AC load lines with the simulated and
+- **Charts:** input/output waveform, I_C vs I_B over the cycle (its slope is
+  the small-signal β), DC/AC load lines with the simulated and
   measured Q-points plus the moving operating point, and gain vs frequency.
 - **Presets** for each configuration below. The URL keeps the parameters, so a
   link reopens the same circuit.

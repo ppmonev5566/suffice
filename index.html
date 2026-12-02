@@ -70,7 +70,7 @@
   .transport { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
   .transport input[type=range] { flex: 1; min-width: 160px; padding: 0; accent-color: var(--accent); }
   .mono { font-family: ui-monospace, Consolas, monospace; font-variant-numeric: tabular-nums; }
-  .charts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
   .plot { position: relative; height: 260px; }
   .tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 2px 10px rgba(0,0,0,.14); border-radius: 6px; padding: 6px 9px; font-size: 12px; z-index: 5; white-space: nowrap; }
   .tip .tt { color: var(--ink2); margin-bottom: 3px; }
@@ -98,7 +98,6 @@
   .chart .plabel { font-size: 11.5px; fill: var(--ink); }
   .chart .cross { stroke: var(--ink2); stroke-width: 1; }
   .chart .cursor { stroke: var(--ink); stroke-width: 1; stroke-dasharray: 3 3; }
-  @media (max-width: 1350px) { .charts { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 900px) {
     #app { grid-template-columns: 1fr; grid-template-rows: auto auto auto; height: auto; }
     header { grid-column: 1; }
@@ -166,6 +165,7 @@
 
     <div class="charts">
       <section class="card" id="c-wave"><div class="card-h"><h3>Input and output</h3><div class="legend"></div></div><div class="plot"></div></section>
+      <section class="card" id="c-ibic"><div class="card-h"><h3>Collector vs base current</h3><span class="note" id="beta-ac"></span><div class="legend"></div></div><div class="plot"></div></section>
       <section class="card" id="c-load"><div class="card-h"><h3>Load lines and Q-point</h3><div class="legend"></div></div><div class="plot"></div></section>
       <section class="card" id="c-gain"><div class="card-h"><h3>Gain magnitude vs frequency</h3><div class="legend"></div></div><div class="plot"></div></section>
     </div>
@@ -649,6 +649,25 @@ function buildCharts() {
     series: [{ name: 'v_in', xs: ts, ys: vin.map(v => v * sc), color: S1, labelAt: argmax(half(vin)) },
              { name: 'v_out', xs: ts, ys: vout.map(v => v * sc), color: S2, labelAt: argmax(half(vout)) }],
   });
+  // --- I_C vs I_B over the cycle (slope = small-signal beta)
+  const ibs = [], ics = [];
+  for (let i = a; i < b; i++) { ibs.push(T.i_B_A[i] * 1e6); ics.push((T.i_RC_A[i] - T.i_RL_A[i]) * 1e3); }
+  const avg = arr => arr.reduce((p, q) => p + q, 0) / arr.length;
+  const mxb = avg(ibs), myc = avg(ics);
+  let sxy = 0, sxx = 0;
+  ibs.forEach((x, i) => { sxy += (x - mxb) * (ics[i] - myc); sxx += (x - mxb) ** 2; });
+  const betaAC = sxx > 0 ? sxy / sxx * 1e3 : NaN;
+  $('#beta-ac').textContent = `β_ac = ΔI_C / ΔI_B = ${isFinite(betaAC) ? betaAC.toFixed(1) : '–'} · β_DC = ${d.beta.toFixed(1)}`;
+  const order = ibs.map((_, i) => i).sort((p, q) => ibs[p] - ibs[q]);
+  const pad = (lo, hi, ref) => { const sp = (hi - lo) || Math.abs(ref) * 0.01 || 1e-3; return [lo - sp * 0.15, hi + sp * 0.15]; };
+  const bxlim = pad(Math.min(...ibs), Math.max(...ibs), mxb), bylim = pad(Math.min(...ics), Math.max(...ics), myc);
+  S.charts.ibic = makeChart($('#c-ibic'), {
+    xlabel: 'I_B (µA)', ylabel: 'I_C (mA)', xlim: bxlim, ylim: bylim,
+    xfmt: x => `I_B = ${x.toPrecision(5)} µA`, yfmt: y => `${y.toPrecision(5)} mA`,
+    series: [{ name: 'I_C', xs: order.map(i => ibs[i]), ys: order.map(i => ics[i]), color: S1 }],
+    points: [{ name: 'Q', x: d.IB * 1e6, y: d.IC * 1e3, side: 'l', dy: -10, title: 'DC operating point',
+               rows: [{ v: eng(d.IB, 'A'), l: 'I_B' }, { v: eng(d.IC, 'A'), l: 'I_C' }, { v: d.beta.toFixed(1), l: 'β_DC' }] }],
+  });
   // --- load lines
   const rdc = c.RC + c.RE, rac = c.RC * c.RL / (c.RC + c.RL) + c.RE;
   const iq = d.IC * 1e3, vq = d.VCE;
@@ -710,6 +729,7 @@ function drawFrame() {
   $('#tlabel').textContent = `t = ${((F.t - S.data.tran.t_s[a]) * 1e3).toFixed(3)} ms`;
   S.charts.wave?.cursor((F.t - S.data.tran.t_s[a]) * 1e3);
   S.charts.load?.marker(F.v.c - F.v.e, F.i.icl * 1e3);
+  S.charts.ibic?.marker(F.i.ib * 1e6, F.i.icl * 1e3);
   if (SCH.hover) showSchTip();
 }
 let last = null;
